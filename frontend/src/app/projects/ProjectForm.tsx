@@ -60,8 +60,7 @@ export default function ProjectForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mb-8 space-y-4 rounded border border-gray-600 p-4"
-    >
+      className="mb-8 space-y-4 rounded-xl bg-white p-6 shadow-sm"    >
       <h2 className="text-lg font-semibold">{title}</h2>
 
       {errors.length > 0 && (

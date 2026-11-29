@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 
 const menuItems = [
   { label: 'Dashboard', href: '/dashboard', icon: '📊' },
+  { label: 'Projects', href: '/projects', icon: '📁' },
+  { label: 'Environments', href: '/environments', icon: '🌐' },
   { label: 'Teams', href: '/teams', icon: '👥' },
   { label: 'Applications', href: '/applications', icon: '🖥️' },
   { label: 'Monitoring', href: '/monitoring', icon: '📈' },
