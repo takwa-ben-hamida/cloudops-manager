@@ -1,5 +1,8 @@
-
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -50,8 +53,22 @@ export class ProjectsService {
   }
 
   // Supprimer un projet
+    // Supprimer un projet (refusé s'il contient encore des éléments liés)
   async remove(id: number) {
     await this.findOne(id);
+
+    const [teams, environments, servers, members] = await Promise.all([
+      this.prisma.team.count({ where: { projectId: id } }),
+      this.prisma.environment.count({ where: { projectId: id } }),
+      this.prisma.server.count({ where: { projectId: id } }),
+      this.prisma.projectMember.count({ where: { projectId: id } }),
+    ]);
+
+    if (teams + environments + servers + members > 0) {
+      throw new ConflictException(
+        `Impossible de supprimer ce projet : il contient encore ${teams} équipe(s), ${environments} environnement(s), ${servers} serveur(s) et ${members} membre(s)`,
+      );
+    }
 
     return this.prisma.project.delete({
       where: { id },
