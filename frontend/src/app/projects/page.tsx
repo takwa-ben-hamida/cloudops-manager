@@ -9,6 +9,8 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Projet en cours de modification (null = aucun)
+  const [editing, setEditing] = useState<Project | null>(null);
 
   // Charger la liste des projets au démarrage de la page
   useEffect(() => {
@@ -25,21 +27,50 @@ export default function ProjectsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-    // Créer un projet puis l'ajouter à la liste
+  // Créer un projet puis l'ajouter à la liste
   async function handleCreate(values: ProjectFormValues) {
     const created = await api.post<Project>('/projects', values);
     setProjects((previous) => [...previous, created]);
   }
 
+  // Modifier le projet sélectionné puis mettre à jour la liste
+  async function handleUpdate(values: ProjectFormValues) {
+    if (!editing) return;
+    const updated = await api.patch<Project>(
+      `/projects/${editing.id}`,
+      values,
+    );
+    setProjects((previous) =>
+      previous.map((project) =>
+        project.id === updated.id ? updated : project,
+      ),
+    );
+    setEditing(null);
+  }
 
   return (
     <main className="mx-auto max-w-4xl p-8">
       <h1 className="mb-6 text-2xl font-bold">Projets</h1>
-            <ProjectForm
-        title="Nouveau projet"
-        submitLabel="Créer"
-        onSubmit={handleCreate}
-      />
+
+      {editing ? (
+        <ProjectForm
+          key={editing.id}
+          title={`Modifier le projet n° ${editing.id}`}
+          submitLabel="Enregistrer"
+          initialValues={{
+            name: editing.name,
+            description: editing.description ?? undefined,
+          }}
+          onSubmit={handleUpdate}
+          onCancel={() => setEditing(null)}
+        />
+      ) : (
+        <ProjectForm
+          title="Nouveau projet"
+          submitLabel="Créer"
+          onSubmit={handleCreate}
+        />
+      )}
 
       {loading && <p>Chargement...</p>}
 
@@ -59,6 +90,7 @@ export default function ProjectsPage() {
               <th className="p-3">Nom</th>
               <th className="p-3">Description</th>
               <th className="p-3">Créé le</th>
+              <th className="p-3">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -69,6 +101,14 @@ export default function ProjectsPage() {
                 <td className="p-3">{project.description ?? '-'}</td>
                 <td className="p-3">
                   {new Date(project.createdAt).toLocaleDateString('fr-FR')}
+                </td>
+                <td className="p-3">
+                  <button
+                    onClick={() => setEditing(project)}
+                    className="rounded bg-yellow-500 px-3 py-1 text-black"
+                  >
+                    Modifier
+                  </button>
                 </td>
               </tr>
             ))}
