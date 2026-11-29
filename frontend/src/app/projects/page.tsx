@@ -11,6 +11,8 @@ export default function ProjectsPage() {
   const [error, setError] = useState<string | null>(null);
   // Projet en cours de modification (null = aucun)
   const [editing, setEditing] = useState<Project | null>(null);
+  // Erreur d'une action (ex. suppression refusée)
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Charger la liste des projets au démarrage de la page
   useEffect(() => {
@@ -48,6 +50,30 @@ export default function ProjectsPage() {
     setEditing(null);
   }
 
+  // Supprimer un projet après confirmation
+  async function handleDelete(project: Project) {
+    if (!window.confirm(`Supprimer le projet « ${project.name} » ?`)) {
+      return;
+    }
+
+    setActionError(null);
+    try {
+      await api.delete(`/projects/${project.id}`);
+      setProjects((previous) =>
+        previous.filter((item) => item.id !== project.id),
+      );
+      if (editing?.id === project.id) {
+        setEditing(null);
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? `Suppression impossible : ${err.message}`
+          : 'Suppression impossible',
+      );
+    }
+  }
+
   return (
     <main className="mx-auto max-w-4xl p-8">
       <h1 className="mb-6 text-2xl font-bold">Projets</h1>
@@ -70,6 +96,12 @@ export default function ProjectsPage() {
           submitLabel="Créer"
           onSubmit={handleCreate}
         />
+      )}
+
+      {actionError && (
+        <p className="mb-4 rounded bg-red-100 p-3 text-red-700">
+          {actionError}
+        </p>
       )}
 
       {loading && <p>Chargement...</p>}
@@ -102,12 +134,18 @@ export default function ProjectsPage() {
                 <td className="p-3">
                   {new Date(project.createdAt).toLocaleDateString('fr-FR')}
                 </td>
-                <td className="p-3">
+                <td className="flex gap-2 p-3">
                   <button
                     onClick={() => setEditing(project)}
                     className="rounded bg-yellow-500 px-3 py-1 text-black"
                   >
                     Modifier
+                  </button>
+                  <button
+                    onClick={() => handleDelete(project)}
+                    className="rounded bg-red-600 px-3 py-1 text-white"
+                  >
+                    Supprimer
                   </button>
                 </td>
               </tr>
