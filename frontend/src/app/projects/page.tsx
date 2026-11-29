@@ -1,6 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import DashboardLayout from '@/components/DashboardLayout';
+import CanManage from '@/components/CanManage';
 import { api, ApiError } from '@/lib/api';
 import type { Project } from '@/types/project';
 import ProjectForm, { type ProjectFormValues } from './ProjectForm';
@@ -75,84 +78,95 @@ export default function ProjectsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="mb-6 text-2xl font-bold">Projets</h1>
+    <ProtectedRoute>
+      <DashboardLayout>
+        <div className="max-w-5xl text-slate-800">
+          <h1 className="mb-6 text-3xl font-bold">Projets</h1>
 
-      {editing ? (
-        <ProjectForm
-          key={editing.id}
-          title={`Modifier le projet n° ${editing.id}`}
-          submitLabel="Enregistrer"
-          initialValues={{
-            name: editing.name,
-            description: editing.description ?? undefined,
-          }}
-          onSubmit={handleUpdate}
-          onCancel={() => setEditing(null)}
-        />
-      ) : (
-        <ProjectForm
-          title="Nouveau projet"
-          submitLabel="Créer"
-          onSubmit={handleCreate}
-        />
-      )}
+          {/* Formulaire visible seulement pour ADMIN et DEVOPS */}
+          <CanManage>
+            {editing ? (
+              <ProjectForm
+                key={editing.id}
+                title={`Modifier le projet n° ${editing.id}`}
+                submitLabel="Enregistrer"
+                initialValues={{
+                  name: editing.name,
+                  description: editing.description ?? undefined,
+                }}
+                onSubmit={handleUpdate}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <ProjectForm
+                title="Nouveau projet"
+                submitLabel="Créer"
+                onSubmit={handleCreate}
+              />
+            )}
+          </CanManage>
 
-      {actionError && (
-        <p className="mb-4 rounded bg-red-100 p-3 text-red-700">
-          {actionError}
-        </p>
-      )}
+          {actionError && (
+            <p className="mb-4 rounded bg-red-100 p-3 text-red-700">
+              {actionError}
+            </p>
+          )}
 
-      {loading && <p>Chargement...</p>}
+          {loading && <p>Chargement...</p>}
 
-      {error && (
-        <p className="mb-4 rounded bg-red-100 p-3 text-red-700">{error}</p>
-      )}
+          {error && (
+            <p className="mb-4 rounded bg-red-100 p-3 text-red-700">{error}</p>
+          )}
 
-      {!loading && !error && projects.length === 0 && (
-        <p>Aucun projet pour le moment.</p>
-      )}
+          {!loading && !error && projects.length === 0 && (
+            <p>Aucun projet pour le moment.</p>
+          )}
 
-      {projects.length > 0 && (
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b bg-gray-100 text-gray-800">
-              <th className="p-3">ID</th>
-              <th className="p-3">Nom</th>
-              <th className="p-3">Description</th>
-              <th className="p-3">Créé le</th>
-              <th className="p-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {projects.map((project) => (
-              <tr key={project.id} className="border-b">
-                <td className="p-3">{project.id}</td>
-                <td className="p-3 font-medium">{project.name}</td>
-                <td className="p-3">{project.description ?? '-'}</td>
-                <td className="p-3">
-                  {new Date(project.createdAt).toLocaleDateString('fr-FR')}
-                </td>
-                <td className="flex gap-2 p-3">
-                  <button
-                    onClick={() => setEditing(project)}
-                    className="rounded bg-yellow-500 px-3 py-1 text-black"
-                  >
-                    Modifier
-                  </button>
-                  <button
-                    onClick={() => handleDelete(project)}
-                    className="rounded bg-red-600 px-3 py-1 text-white"
-                  >
-                    Supprimer
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </main>
+          {projects.length > 0 && (
+            <table className="w-full overflow-hidden rounded-xl bg-white text-left shadow-sm">
+              <thead>
+                <tr className="border-b bg-gray-100 text-gray-800">
+                  <th className="p-3">ID</th>
+                  <th className="p-3">Nom</th>
+                  <th className="p-3">Description</th>
+                  <th className="p-3">Créé le</th>
+                  <CanManage>
+                    <th className="p-3">Actions</th>
+                  </CanManage>
+                </tr>
+              </thead>
+              <tbody>
+                {projects.map((project) => (
+                  <tr key={project.id} className="border-b">
+                    <td className="p-3">{project.id}</td>
+                    <td className="p-3 font-medium">{project.name}</td>
+                    <td className="p-3">{project.description ?? '-'}</td>
+                    <td className="p-3">
+                      {new Date(project.createdAt).toLocaleDateString('fr-FR')}
+                    </td>
+                    <CanManage>
+                      <td className="flex gap-2 p-3">
+                        <button
+                          onClick={() => setEditing(project)}
+                          className="rounded bg-yellow-500 px-3 py-1 text-black"
+                        >
+                          Modifier
+                        </button>
+                        <button
+                          onClick={() => handleDelete(project)}
+                          className="rounded bg-red-600 px-3 py-1 text-white"
+                        >
+                          Supprimer
+                        </button>
+                      </td>
+                    </CanManage>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </DashboardLayout>
+    </ProtectedRoute>
   );
 }
