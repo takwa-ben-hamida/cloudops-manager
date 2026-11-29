@@ -1,5 +1,6 @@
+
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -7,7 +8,11 @@ describe('ProjectsService', () => {
   let service: ProjectsService;
 
   // Faux Prisma : les tests ne touchent pas la vraie base de données
-  const prismaMock = {
+    const prismaMock = {
+    team: { count: jest.fn().mockResolvedValue(0) },
+    environment: { count: jest.fn().mockResolvedValue(0) },
+    server: { count: jest.fn().mockResolvedValue(0) },
+    projectMember: { count: jest.fn().mockResolvedValue(0) },
     project: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -16,7 +21,6 @@ describe('ProjectsService', () => {
       delete: jest.fn(),
     },
   };
-
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -52,6 +56,13 @@ describe('ProjectsService', () => {
     prismaMock.project.findUnique.mockResolvedValue(null);
 
     await expect(service.remove(42)).rejects.toThrow(NotFoundException);
+    expect(prismaMock.project.delete).not.toHaveBeenCalled();
+  });
+    it('refuse de supprimer un projet qui contient des environnements', async () => {
+    prismaMock.project.findUnique.mockResolvedValue({ id: 1 });
+    prismaMock.environment.count.mockResolvedValueOnce(2);
+
+    await expect(service.remove(1)).rejects.toThrow(ConflictException);
     expect(prismaMock.project.delete).not.toHaveBeenCalled();
   });
 });
