@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import type { Environment } from '@/types/environment';
 import type { Project } from '@/types/project';
@@ -13,7 +13,15 @@ export default function EnvironmentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Charger la liste des projets une seule fois (pour le filtre)
+  // Champs du formulaire de création
+  const [name, setName] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  // Erreur d'une suppression refusée
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Charger la liste des projets une seule fois (filtre + formulaire)
   useEffect(() => {
     api
       .get<Project[]>('/projects')
@@ -43,9 +51,123 @@ export default function EnvironmentsPage() {
       .finally(() => setLoading(false));
   }, [projectFilter]);
 
+  // Créer un environnement
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormErrors([]);
+    setSubmitting(true);
+
+    try {
+      const created = await api.post<Environment>('/environments', {
+        name: name.trim(),
+        projectId: Number(projectId),
+      });
+
+      // Ajouter le nom du projet pour l'affichage dans le tableau
+      const project = projects.find((p) => p.id === created.projectId);
+      const visible =
+        !projectFilter || Number(projectFilter) === created.projectId;
+      if (visible) {
+        setEnvironments((previous) => [...previous, { ...created, project }]);
+      }
+
+      setName('');
+    } catch (err) {
+      setFormErrors(
+        err instanceof ApiError ? err.messages : ['Une erreur est survenue'],
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Supprimer un environnement après confirmation
+  async function handleDelete(environment: Environment) {
+    if (!window.confirm(`Supprimer l'environnement « ${environment.name} » ?`)) {
+      return;
+    }
+
+    setActionError(null);
+    try {
+      await api.delete(`/environments/${environment.id}`);
+      setEnvironments((previous) =>
+        previous.filter((item) => item.id !== environment.id),
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? `Suppression impossible : ${err.message}`
+          : 'Suppression impossible',
+      );
+    }
+  }
+
   return (
     <main className="mx-auto max-w-4xl p-8">
       <h1 className="mb-6 text-2xl font-bold">Environnements</h1>
+
+      <form
+        onSubmit={handleCreate}
+        className="mb-8 space-y-4 rounded border border-gray-600 p-4"
+      >
+        <h2 className="text-lg font-semibold">Nouvel environnement</h2>
+
+        {formErrors.length > 0 && (
+          <ul className="rounded bg-red-100 p-3 text-red-700">
+            {formErrors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+
+        <div>
+          <label htmlFor="name" className="mb-1 block">
+            Nom *
+          </label>
+          <input
+            id="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            placeholder="Ex. : dev, test, prod"
+            className="w-full rounded border border-gray-400 bg-transparent p-2"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="projectId" className="mb-1 block">
+            Projet *
+          </label>
+          <select
+            id="projectId"
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+            required
+            className="w-full rounded border border-gray-400 bg-transparent p-2"
+          >
+            <option value="" className="text-black">
+              Choisir un projet
+            </option>
+            {projects.map((project) => (
+              <option
+                key={project.id}
+                value={project.id}
+                className="text-black"
+              >
+                {project.name} (n° {project.id})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+        >
+          {submitting ? 'Enregistrement...' : 'Créer'}
+        </button>
+      </form>
 
       <div className="mb-6">
         <label htmlFor="projectFilter" className="mb-1 block">
@@ -68,6 +190,12 @@ export default function EnvironmentsPage() {
         </select>
       </div>
 
+      {actionError && (
+        <p className="mb-4 rounded bg-red-100 p-3 text-red-700">
+          {actionError}
+        </p>
+      )}
+
       {loading && <p>Chargement...</p>}
 
       {error && (
@@ -86,6 +214,7 @@ export default function EnvironmentsPage() {
               <th className="p-3">Nom</th>
               <th className="p-3">Projet</th>
               <th className="p-3">Créé le</th>
+              <th className="p-3">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -99,6 +228,14 @@ export default function EnvironmentsPage() {
                 </td>
                 <td className="p-3">
                   {new Date(environment.createdAt).toLocaleDateString('fr-FR')}
+                </td>
+                <td className="p-3">
+                  <button
+                    onClick={() => handleDelete(environment)}
+                    className="rounded bg-red-600 px-3 py-1 text-white"
+                  >
+                    Supprimer
+                  </button>
                 </td>
               </tr>
             ))}
