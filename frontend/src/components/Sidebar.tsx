@@ -12,6 +12,7 @@ const menuItems = [
   { label: 'Applications', href: '/applications', icon: '🖥️' },
   { label: 'Monitoring', href: '/monitoring', icon: '📈' },
   { label: 'Incidents', href: '/incidents', icon: '🚨' },
+  { label: 'Servers', href: '/servers', icon: '🗄️' },
 ];
 
 export default function Sidebar() {
