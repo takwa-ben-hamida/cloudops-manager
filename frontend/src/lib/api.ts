@@ -364,3 +364,33 @@ export const getIncidents = () =>
 export const createIncident = (data: CreateIncidentData) =>
   api.post<Incident>('/incidents', data);
 
+
+// ---------- API Dashboard ----------
+
+export type DashboardSummary = {
+  projects: number;
+  servers: {
+    total: number;
+    byStatus: Record<ServerStatus, number>;
+  };
+  applications: {
+    total: number;
+    byStatus: Record<ApplicationStatus, number>;
+  };
+  alerts: {
+    open: number;
+    openBySeverity: Record<'INFO' | 'WARNING' | 'CRITICAL', number>;
+  };
+  incidents: {
+    open: number;
+  };
+  last24h: {
+    metricsCount: number;
+    avgCpu: number | null;
+    avgRam: number | null;
+  };
+};
+
+export const getDashboardSummary = () =>
+  api.get<DashboardSummary>('/dashboard/summary');
+
