@@ -203,11 +203,41 @@ export const getProjects = () => api.get<Project[]>('/projects');
 
 // ---------- API Applications ----------
 
-export const getApplications = () =>
-  api.get<Application[]>('/applications');
+export type ApplicationFilters = {
+  serverId?: number;
+  environmentId?: number;
+  status?: ApplicationStatus;
+};
+
+export const getApplications = (filters?: ApplicationFilters) => {
+  const params = new URLSearchParams();
+
+  if (filters?.serverId) params.append('serverId', String(filters.serverId));
+  if (filters?.environmentId) params.append('environmentId', String(filters.environmentId));
+  if (filters?.status) params.append('status', filters.status);
+
+  const query = params.toString();
+
+  return api.get<Application[]>(
+    query ? `/applications?${query}` : '/applications',
+  );
+};
 
 export const createApplication = (data: CreateApplicationData) =>
   api.post<Application>('/applications', data);
+
+export const updateApplication = (
+  id: number,
+  data: Partial<CreateApplicationData>,
+) => api.patch<Application>(`/applications/${id}`, data);
+
+export const updateApplicationStatus = (
+  id: number,
+  status: ApplicationStatus,
+) => api.patch<Application>(`/applications/${id}/status`, { status });
+
+export const deleteApplication = (id: number) =>
+  api.delete<Application>(`/applications/${id}`);
 
 export type ServerStatus =
   | 'RUNNING'
