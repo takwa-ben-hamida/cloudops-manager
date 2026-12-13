@@ -13,6 +13,7 @@ import { ApplicationsModule } from './applications/applications.module';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { IncidentsModule } from './incidents/incidents.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -36,6 +37,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     MonitoringModule,
     AlertsModule,
     IncidentsModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],
