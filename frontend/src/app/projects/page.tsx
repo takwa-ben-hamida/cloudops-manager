@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import DashboardLayout from '@/components/DashboardLayout';
 import CanManage from '@/components/CanManage';
 import { api, ApiError } from '@/lib/api';
 import type { Project } from '@/types/project';
 import ProjectForm, { type ProjectFormValues } from './ProjectForm';
+import page from '../page';
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -139,7 +141,14 @@ export default function ProjectsPage() {
                 {projects.map((project) => (
                   <tr key={project.id} className="border-b">
                     <td className="p-3">{project.id}</td>
-                    <td className="p-3 font-medium">{project.name}</td>
+                                        <td className="p-3 font-medium">
+                      <Link
+                        href={`/projects/${project.id}`}
+                        className="text-blue-600 hover:underline"
+                      >
+                        {project.name}
+                      </Link>
+                    </td>
                     <td className="p-3">{project.description ?? '-'}</td>
                     <td className="p-3">
                       {new Date(project.createdAt).toLocaleDateString('fr-FR')}
