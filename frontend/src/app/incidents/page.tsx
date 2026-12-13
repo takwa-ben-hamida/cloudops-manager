@@ -9,6 +9,7 @@ import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Table from '@/components/Table';
 import Loading from '@/components/Loading';
+import CanManage from '@/components/CanManage';
 
 import {
   getIncidents,
@@ -127,9 +128,11 @@ export default function IncidentsPage() {
               </p>
             </div>
 
-            <Button onClick={() => setShowForm(!showForm)}>
-              {showForm ? 'Fermer' : '+ Ajouter un incident'}
-            </Button>
+              <CanManage>
+              <Button onClick={() => setShowForm(!showForm)}>
+                {showForm ? 'Fermer' : '+ Ajouter un incident'}
+              </Button>
+            </CanManage>
           </div>
 
           {error && (

@@ -5,10 +5,10 @@ import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import DashboardLayout from '@/components/DashboardLayout';
 import CanManage from '@/components/CanManage';
+import AdminOnly from '@/components/AdminOnly';
 import { api, ApiError } from '@/lib/api';
 import type { Project } from '@/types/project';
 import ProjectForm, { type ProjectFormValues } from './ProjectForm';
-import page from '../page';
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -55,7 +55,7 @@ export default function ProjectsPage() {
     setEditing(null);
   }
 
-  // Supprimer un projet après confirmation
+  // Supprimer un projet après confirmation (ADMIN seulement)
   async function handleDelete(project: Project) {
     if (!window.confirm(`Supprimer le projet « ${project.name} » ?`)) {
       return;
@@ -141,7 +141,7 @@ export default function ProjectsPage() {
                 {projects.map((project) => (
                   <tr key={project.id} className="border-b">
                     <td className="p-3">{project.id}</td>
-                                        <td className="p-3 font-medium">
+                    <td className="p-3 font-medium">
                       <Link
                         href={`/projects/${project.id}`}
                         className="text-blue-600 hover:underline"
@@ -161,12 +161,14 @@ export default function ProjectsPage() {
                         >
                           Modifier
                         </button>
-                        <button
-                          onClick={() => handleDelete(project)}
-                          className="rounded bg-red-600 px-3 py-1 text-white"
-                        >
-                          Supprimer
-                        </button>
+                        <AdminOnly>
+                          <button
+                            onClick={() => handleDelete(project)}
+                            className="rounded bg-red-600 px-3 py-1 text-white"
+                          >
+                            Supprimer
+                          </button>
+                        </AdminOnly>
                       </td>
                     </CanManage>
                   </tr>

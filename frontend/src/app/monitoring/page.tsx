@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import ProtectedRoute from '@/components/ProtectedRoute';
 import DashboardLayout from '@/components/DashboardLayout';
+import CanManage from '@/components/CanManage';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Table from '@/components/Table';
@@ -231,9 +232,11 @@ export default function MonitoringPage() {
               </p>
             </div>
 
-            <Button onClick={() => setShowForm(!showForm)}>
-              {showForm ? 'Fermer' : '+ Ajouter une métrique'}
-            </Button>
+              <CanManage>
+              <Button onClick={() => setShowForm(!showForm)}>
+                {showForm ? 'Fermer' : '+ Ajouter une métrique'}
+              </Button>
+            </CanManage>
           </div>
 
           {/* Filtres */}
