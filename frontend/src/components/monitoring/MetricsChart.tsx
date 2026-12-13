@@ -15,13 +15,19 @@ import type { Metric } from '@/lib/api';
 
 type MetricsChartProps = {
   metrics: Metric[];
+  title?: string;
 };
 
-export default function MetricsChart({ metrics }: MetricsChartProps) {
+export default function MetricsChart({
+  metrics,
+  title = 'Évolution CPU et RAM',
+}: MetricsChartProps) {
   const chartData = [...metrics]
     .reverse()
     .map((metric) => ({
-      date: new Date(metric.recordedAt).toLocaleTimeString('fr-FR', {
+      date: new Date(metric.recordedAt).toLocaleString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
       }),
@@ -32,7 +38,7 @@ export default function MetricsChart({ metrics }: MetricsChartProps) {
   return (
     <div className="rounded-xl bg-white p-6 shadow-sm">
       <h2 className="mb-4 text-lg font-semibold text-gray-900">
-        Évolution CPU et RAM
+        {title}
       </h2>
 
       {chartData.length === 0 ? (
@@ -55,6 +61,7 @@ export default function MetricsChart({ metrics }: MetricsChartProps) {
                 name="CPU"
                 stroke="#2563eb"
                 strokeWidth={2}
+                isAnimationActive={false}
               />
 
               <Line
@@ -63,6 +70,7 @@ export default function MetricsChart({ metrics }: MetricsChartProps) {
                 name="RAM"
                 stroke="#9333ea"
                 strokeWidth={2}
+                isAnimationActive={false}
               />
             </LineChart>
           </ResponsiveContainer>
