@@ -71,8 +71,8 @@ export class ProjectsController {
   }
 
   @Delete(':id')
-  @Roles(Role.ADMIN, Role.DEVOPS)
-  @ApiOperation({ summary: 'Supprimer un projet (ADMIN, DEVOPS)' })
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Supprimer un projet (ADMIN seulement)' })
   @ApiResponse({ status: 200, description: 'Projet supprimé' })
   @ApiResponse({ status: 403, description: 'Rôle insuffisant' })
   @ApiResponse({ status: 404, description: 'Projet introuvable' })

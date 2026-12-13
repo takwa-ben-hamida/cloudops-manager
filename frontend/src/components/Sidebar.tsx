@@ -1,8 +1,8 @@
-
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import AdminOnly from './AdminOnly';
 
 const menuItems = [
   { label: 'Dashboard', href: '/dashboard', icon: '📊' },
@@ -15,6 +15,9 @@ const menuItems = [
   { label: 'Servers', href: '/servers', icon: '🗄️' },
   { label: 'Alerts', href: '/alerts', icon: '🔔' },
 ];
+
+// Menu réservé à l'ADMIN
+const adminItems = [{ label: 'Users', href: '/users', icon: '🛡️' }];
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -54,6 +57,33 @@ export default function Sidebar() {
           );
         })}
       </nav>
+
+      <AdminOnly>
+        <p className="mb-4 mt-8 text-xs font-semibold uppercase tracking-widest text-slate-500">
+          Administration
+        </p>
+
+        <nav className="flex flex-col gap-2">
+          {adminItems.map((item) => {
+            const isActive = pathname === item.href;
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
+                  isActive
+                    ? 'bg-red-600 text-white shadow-lg'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <span>{item.icon}</span>
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </AdminOnly>
 
       <div className="mt-auto border-t border-slate-800 pt-5">
         <p className="text-xs text-slate-500">

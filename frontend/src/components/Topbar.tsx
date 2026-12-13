@@ -1,8 +1,14 @@
-
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
 import LogoutButton from '@/components/LogoutButton';
+
+// Couleur du badge selon le rôle
+const ROLE_STYLES: Record<string, string> = {
+  ADMIN: 'bg-red-100 text-red-700',
+  DEVOPS: 'bg-blue-100 text-blue-700',
+  VIEWER: 'bg-slate-200 text-slate-700',
+};
 
 export default function Topbar() {
   const { user } = useAuth();
@@ -28,7 +34,11 @@ export default function Topbar() {
           </p>
         </div>
 
-        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+            ROLE_STYLES[user?.role ?? ''] ?? 'bg-slate-200 text-slate-700'
+          }`}
+        >
           {user?.role ?? 'USER'}
         </span>
 
