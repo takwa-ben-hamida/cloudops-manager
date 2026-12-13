@@ -2,6 +2,7 @@
 import {
   Injectable,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
@@ -77,6 +78,12 @@ export class ApplicationsService {
     if (!environment) {
       throw new NotFoundException('Environnement introuvable');
     }
+
+    if (server.projectId !== environment.projectId) {
+  throw new BadRequestException(
+    'Le serveur et l’environnement doivent appartenir au même projet',
+  );
+}
 
     return this.prisma.application.create({
       data: {
