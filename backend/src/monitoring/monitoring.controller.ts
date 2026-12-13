@@ -9,12 +9,16 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseIntPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 
 import { MonitoringService } from './monitoring.service';
 import { CreateMetricDto } from './dto/create-metric.dto/create-metric.dto';
+import { QueryMetricsDto } from './dto/query-metrics.dto/query-metrics.dto';
 
 import { AuthGuard } from '../auth/auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -31,10 +35,27 @@ export class MonitoringController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Récupérer la liste des métriques' })
+  @ApiOperation({
+    summary: 'Récupérer les métriques (filtres : serverId, from, to)',
+  })
   @ApiResponse({ status: 200, description: 'Liste des métriques récupérée avec succès' })
-  findAll() {
-    return this.monitoringService.findAll();
+  @ApiResponse({ status: 400, description: 'Filtres invalides' })
+  findAll(@Query() query: QueryMetricsDto) {
+    return this.monitoringService.findAll(query);
+  }
+
+  @Get('servers/:id/stats')
+  @ApiOperation({
+    summary: 'Statistiques d’un serveur (moyenne, max, disponibilité)',
+  })
+  @ApiResponse({ status: 200, description: 'Statistiques du serveur' })
+  @ApiResponse({ status: 400, description: 'Filtres invalides' })
+  @ApiResponse({ status: 404, description: 'Serveur introuvable' })
+  getServerStats(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: QueryMetricsDto,
+  ) {
+    return this.monitoringService.getServerStats(id, query);
   }
 
   @Post()
