@@ -42,10 +42,14 @@ export default function ServersPage() {
   const [projectFilter, setProjectFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Formulaire de création
+  // Formulaire (création ou modification)
   const [form, setForm] = useState(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // Serveur en cours de modification (null = mode création)
+  const [editingId, setEditingId] = useState<number | null>(null);
+  // Erreur d'une action dans le tableau (ex. suppression refusée 409)
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Charger les serveurs et les projets au démarrage
   useEffect(() => {
@@ -72,25 +76,36 @@ export default function ServersPage() {
     setForm((previous) => ({ ...previous, [field]: value }));
   }
 
-  // Créer un serveur
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+  // Créer un serveur, ou enregistrer la modification
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormErrors([]);
     setSubmitting(true);
 
+    const body = {
+      name: form.name.trim(),
+      provider: form.provider.trim(),
+      region: form.region.trim(),
+      cpu: Number(form.cpu),
+      ram: Number(form.ram),
+      storage: Number(form.storage),
+      ipAddress: form.ipAddress.trim(),
+      projectId: Number(form.projectId),
+      status: form.status,
+    };
+
     try {
-      const created = await api.post<ServerWithProject>('/servers', {
-        name: form.name.trim(),
-        provider: form.provider.trim(),
-        region: form.region.trim(),
-        cpu: Number(form.cpu),
-        ram: Number(form.ram),
-        storage: Number(form.storage),
-        ipAddress: form.ipAddress.trim(),
-        projectId: Number(form.projectId),
-        status: form.status,
-      });
-      setServers((previous) => [...previous, created]);
+      if (editingId === null) {
+        const created = await api.post<ServerWithProject>('/servers', body);
+        setServers((previous) => [...previous, created]);
+      } else {
+        const updated = await api.patch<ServerWithProject>(
+          `/servers/${editingId}`,
+          body,
+        );
+        replaceServer(updated);
+        setEditingId(null);
+      }
       setForm(EMPTY_FORM);
     } catch (err) {
       setFormErrors(
@@ -98,6 +113,77 @@ export default function ServersPage() {
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function replaceServer(updated: ServerWithProject) {
+    setServers((previous) =>
+      previous.map((item) => (item.id === updated.id ? updated : item)),
+    );
+  }
+
+  // Remplir le formulaire avec le serveur à modifier
+  function startEdit(server: ServerWithProject) {
+    setEditingId(server.id);
+    setFormErrors([]);
+    setForm({
+      name: server.name,
+      provider: server.provider,
+      region: server.region,
+      cpu: String(server.cpu),
+      ram: String(server.ram),
+      storage: String(server.storage),
+      ipAddress: server.ipAddress,
+      projectId: String(server.projectId),
+      status: server.status,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setFormErrors([]);
+    setForm(EMPTY_FORM);
+  }
+
+  // Changer seulement le statut (PATCH /servers/:id/status)
+  async function handleStatusChange(
+    server: ServerWithProject,
+    status: ServerStatus,
+  ) {
+    setActionError(null);
+    try {
+      const updated = await api.patch<ServerWithProject>(
+        `/servers/${server.id}/status`,
+        { status },
+      );
+      replaceServer(updated);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : 'Changement de statut impossible',
+      );
+    }
+  }
+
+  // Supprimer après confirmation (409 si le serveur a encore des liens)
+  async function handleDelete(server: ServerWithProject) {
+    if (!window.confirm(`Supprimer le serveur « ${server.name} » ?`)) {
+      return;
+    }
+
+    setActionError(null);
+    try {
+      await api.delete(`/servers/${server.id}`);
+      setServers((previous) =>
+        previous.filter((item) => item.id !== server.id),
+      );
+      if (editingId === server.id) cancelEdit();
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : 'Suppression impossible',
+      );
     }
   }
 
@@ -118,10 +204,14 @@ export default function ServersPage() {
           {/* Formulaire visible seulement pour ADMIN et DEVOPS */}
           <CanManage>
             <form
-              onSubmit={handleCreate}
+              onSubmit={handleSubmit}
               className="mb-8 space-y-4 rounded-xl bg-white p-6 shadow-sm"
             >
-              <h2 className="text-lg font-semibold">Nouveau serveur</h2>
+              <h2 className="text-lg font-semibold">
+                {editingId === null
+                  ? 'Nouveau serveur'
+                  : `Modifier le serveur n° ${editingId}`}
+              </h2>
 
               {formErrors.length > 0 && (
                 <ul className="rounded bg-red-100 p-3 text-red-700">
@@ -275,13 +365,29 @@ export default function ServersPage() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
-              >
-                {submitting ? 'Enregistrement...' : 'Créer'}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+                >
+                  {submitting
+                    ? 'Enregistrement...'
+                    : editingId === null
+                      ? 'Créer'
+                      : 'Enregistrer'}
+                </button>
+
+                {editingId !== null && (
+                  <button
+                    type="button"
+                    onClick={cancelEdit}
+                    className="rounded bg-gray-300 px-4 py-2 text-gray-800"
+                  >
+                    Annuler
+                  </button>
+                )}
+              </div>
             </form>
           </CanManage>
 
@@ -332,6 +438,12 @@ export default function ServersPage() {
             <p className="mb-4 rounded bg-red-100 p-3 text-red-700">{error}</p>
           )}
 
+          {actionError && (
+            <p className="mb-4 rounded bg-red-100 p-3 text-red-700">
+              {actionError}
+            </p>
+          )}
+
           {!loading && !error && visibleServers.length === 0 && (
             <p>Aucun serveur pour le moment.</p>
           )}
@@ -347,6 +459,9 @@ export default function ServersPage() {
                   <th className="p-3">Adresse IP</th>
                   <th className="p-3">Statut</th>
                   <th className="p-3">Projet</th>
+                  <CanManage>
+                    <th className="p-3">Actions</th>
+                  </CanManage>
                 </tr>
               </thead>
               <tbody>
@@ -373,6 +488,41 @@ export default function ServersPage() {
                     <td className="p-3">
                       {server.project?.name ?? `Projet n° ${server.projectId}`}
                     </td>
+                    <CanManage>
+                      <td className="p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            aria-label={`Statut de ${server.name}`}
+                            value={server.status}
+                            onChange={(e) =>
+                              handleStatusChange(
+                                server,
+                                e.target.value as ServerStatus,
+                              )
+                            }
+                            className="rounded border border-gray-300 bg-white p-1 text-sm"
+                          >
+                            {STATUSES.map((status) => (
+                              <option key={status} value={status}>
+                                {status}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            onClick={() => startEdit(server)}
+                            className="rounded bg-yellow-500 px-3 py-1 text-black"
+                          >
+                            Modifier
+                          </button>
+                          <button
+                            onClick={() => handleDelete(server)}
+                            className="rounded bg-red-600 px-3 py-1 text-white"
+                          >
+                            Supprimer
+                          </button>
+                        </div>
+                      </td>
+                    </CanManage>
                   </tr>
                 ))}
               </tbody>
