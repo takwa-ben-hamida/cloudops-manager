@@ -292,9 +292,46 @@ export type CreateMetricData = {
   available?: boolean;
 };
 
-export const getMetrics = () =>
-  api.get<Metric[]>('/monitoring');
+export type MetricFilters = {
+  serverId?: number;
+  from?: string; // date ISO
+  to?: string; // date ISO
+};
 
+// Construit "?serverId=1&from=..." à partir des filtres
+const metricQuery = (filters?: MetricFilters) => {
+  const params = new URLSearchParams();
+
+  if (filters?.serverId) params.append('serverId', String(filters.serverId));
+  if (filters?.from) params.append('from', filters.from);
+  if (filters?.to) params.append('to', filters.to);
+
+  const query = params.toString();
+  return query ? `?${query}` : '';
+};
+
+export const getMetrics = (filters?: MetricFilters) =>
+  api.get<Metric[]>(`/monitoring${metricQuery(filters)}`);
+
+export type ServerStats = {
+  serverId: number;
+  serverName: string;
+  count: number;
+  avgCpu: number | null;
+  maxCpu: number | null;
+  avgRam: number | null;
+  maxRam: number | null;
+  availability: number | null;
+  lastMetric: Metric | null;
+};
+
+export const getServerStats = (
+  serverId: number,
+  filters?: Omit<MetricFilters, 'serverId'>,
+) =>
+  api.get<ServerStats>(
+    `/monitoring/servers/${serverId}/stats${metricQuery(filters)}`,
+  );
 export const createMetric = (data: CreateMetricData) =>
   api.post<Metric>('/monitoring', data);
 

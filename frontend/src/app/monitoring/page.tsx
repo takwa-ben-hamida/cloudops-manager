@@ -1,8 +1,7 @@
-
 'use client';
 
 import MetricsChart from '@/components/monitoring/MetricsChart';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import ProtectedRoute from '@/components/ProtectedRoute';
 import DashboardLayout from '@/components/DashboardLayout';
@@ -12,15 +11,74 @@ import Table from '@/components/Table';
 import Loading from '@/components/Loading';
 import {
   getMetrics,
+  getServerStats,
   createMetric,
   getServers,
   type Metric,
   type Server,
+  type ServerStats,
 } from '@/lib/api';
+
+// Périodes proposées dans le filtre (durée en millisecondes)
+const PERIODS = [
+  { value: '1h', label: 'Dernière heure', ms: 60 * 60 * 1000 },
+  { value: '24h', label: 'Dernières 24 h', ms: 24 * 60 * 60 * 1000 },
+  { value: '7d', label: '7 derniers jours', ms: 7 * 24 * 60 * 60 * 1000 },
+  { value: 'all', label: 'Tout', ms: 0 },
+];
+
+// Statistiques affichées dans les cartes
+type Summary = {
+  count: number;
+  avgCpu: number | null;
+  maxCpu: number | null;
+  avgRam: number | null;
+  maxRam: number | null;
+  availability: number | null;
+};
+
+// Calcul local (quand "Tous les serveurs" est choisi)
+function computeSummary(metrics: Metric[]): Summary {
+  const count = metrics.length;
+
+  if (count === 0) {
+    return {
+      count: 0,
+      avgCpu: null,
+      maxCpu: null,
+      avgRam: null,
+      maxRam: null,
+      availability: null,
+    };
+  }
+
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const cpu = metrics.map((m) => m.cpuUsage);
+  const ram = metrics.map((m) => m.ramUsage);
+
+  return {
+    count,
+    avgCpu: round(cpu.reduce((a, b) => a + b, 0) / count),
+    maxCpu: Math.max(...cpu),
+    avgRam: round(ram.reduce((a, b) => a + b, 0) / count),
+    maxRam: Math.max(...ram),
+    availability: round(
+      (metrics.filter((m) => m.available).length / count) * 100,
+    ),
+  };
+}
+
+const formatPercent = (value: number | null) =>
+  value === null ? '—' : `${value}%`;
 
 export default function MonitoringPage() {
   const [metrics, setMetrics] = useState<Metric[]>([]);
   const [servers, setServers] = useState<Server[]>([]);
+  const [stats, setStats] = useState<ServerStats | null>(null);
+
+  // Filtres
+  const [filterServerId, setFilterServerId] = useState('');
+  const [period, setPeriod] = useState('24h');
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,17 +91,38 @@ export default function MonitoringPage() {
 
   const [error, setError] = useState('');
 
-  const loadData = async () => {
+  // Charger les serveurs une seule fois (pour les listes déroulantes)
+  useEffect(() => {
+    getServers()
+      .then(setServers)
+      .catch(() => setError('Erreur lors du chargement des serveurs'));
+  }, []);
+
+  // Charger les métriques (et les stats) selon les filtres
+  const loadData = useCallback(async () => {
     try {
+      setIsLoading(true);
       setError('');
 
-      const [metricsData, serversData] = await Promise.all([
-        getMetrics(),
-        getServers(),
+      const selected = PERIODS.find((p) => p.value === period);
+      const from =
+        selected && selected.ms > 0
+          ? new Date(Date.now() - selected.ms).toISOString()
+          : undefined;
+
+      const selectedServerId = filterServerId
+        ? Number(filterServerId)
+        : undefined;
+
+      const [metricsData, statsData] = await Promise.all([
+        getMetrics({ serverId: selectedServerId, from }),
+        selectedServerId
+          ? getServerStats(selectedServerId, { from })
+          : Promise.resolve(null),
       ]);
 
       setMetrics(metricsData);
-      setServers(serversData);
+      setStats(statsData);
     } catch (err) {
       setError(
         err instanceof Error
@@ -53,11 +132,11 @@ export default function MonitoringPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [filterServerId, period]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -131,17 +210,13 @@ export default function MonitoringPage() {
     },
   ];
 
-  const averageCPU = metrics.length
-    ? metrics.reduce((sum, metric) => sum + metric.cpuUsage, 0) / metrics.length
-    : 0;
+  // Un serveur choisi : stats du backend. Sinon : calcul local.
+  const summary: Summary = stats ?? computeSummary(metrics);
 
-  const averageRAM = metrics.length
-    ? metrics.reduce((sum, metric) => sum + metric.ramUsage, 0) / metrics.length
-    : 0;
+  const selectedServerName = servers.find(
+    (s) => String(s.id) === filterServerId,
+  )?.name;
 
-  const availableCount = metrics.filter((metric) => metric.available).length;
-  const unavailableCount = metrics.filter((metric) => !metric.available).length;
- 
   return (
     <ProtectedRoute>
       <DashboardLayout>
@@ -161,46 +236,115 @@ export default function MonitoringPage() {
             </Button>
           </div>
 
+          {/* Filtres */}
+          <div className="flex flex-wrap items-end gap-4 rounded-xl bg-white p-4 shadow-sm">
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="filterServer"
+                className="text-sm font-medium text-gray-700"
+              >
+                Serveur
+              </label>
+              <select
+                id="filterServer"
+                value={filterServerId}
+                onChange={(e) => setFilterServerId(e.target.value)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-gray-900"
+              >
+                <option value="">Tous les serveurs</option>
+                {servers.map((server) => (
+                  <option key={server.id} value={server.id}>
+                    {server.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="filterPeriod"
+                className="text-sm font-medium text-gray-700"
+              >
+                Période
+              </label>
+              <select
+                id="filterPeriod"
+                value={period}
+                onChange={(e) => setPeriod(e.target.value)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-gray-900"
+              >
+                {PERIODS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <Button variant="secondary" onClick={loadData}>
+              Actualiser
+            </Button>
+          </div>
+
           {error && (
             <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
               {error}
             </div>
           )}
+
+          {/* Cartes statistiques */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">CPU moyen</p>
-            <p className="mt-2 text-2xl font-bold text-blue-600">
-            {averageCPU.toFixed(1)}%
-            </p>
-        </div>
+            <div className="rounded-xl bg-white p-5 shadow-sm">
+              <p className="text-sm text-gray-500">CPU moyen</p>
+              <p className="mt-2 text-2xl font-bold text-blue-600">
+                {formatPercent(summary.avgCpu)}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Max : {formatPercent(summary.maxCpu)}
+              </p>
+            </div>
 
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">RAM moyenne</p>
-            <p className="mt-2 text-2xl font-bold text-purple-600">
-            {averageRAM.toFixed(1)}%
-            </p>
-        </div>
+            <div className="rounded-xl bg-white p-5 shadow-sm">
+              <p className="text-sm text-gray-500">RAM moyenne</p>
+              <p className="mt-2 text-2xl font-bold text-purple-600">
+                {formatPercent(summary.avgRam)}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Max : {formatPercent(summary.maxRam)}
+              </p>
+            </div>
 
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Métriques disponibles</p>
-            <p className="mt-2 text-2xl font-bold text-green-600">
-            {availableCount}
-            </p>
-        </div>
+            <div className="rounded-xl bg-white p-5 shadow-sm">
+              <p className="text-sm text-gray-500">Disponibilité</p>
+              <p className="mt-2 text-2xl font-bold text-green-600">
+                {formatPercent(summary.availability)}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                des mesures sur la période
+              </p>
+            </div>
 
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Métriques indisponibles</p>
-            <p className="mt-2 text-2xl font-bold text-red-600">
-            {unavailableCount}
-            </p>
-        </div>
-        {/* les 4 cartes statistiques */}
-        </div>
+            <div className="rounded-xl bg-white p-5 shadow-sm">
+              <p className="text-sm text-gray-500">Nombre de mesures</p>
+              <p className="mt-2 text-2xl font-bold text-gray-900">
+                {summary.count}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                {selectedServerName ?? 'Tous les serveurs'}
+              </p>
+            </div>
+          </div>
 
-        <MetricsChart metrics={metrics} />
-        
+          <MetricsChart
+            metrics={metrics}
+            title={
+              selectedServerName
+                ? `Évolution CPU et RAM : ${selectedServerName}`
+                : 'Évolution CPU et RAM (tous les serveurs)'
+            }
+          />
+
           {showForm && (
-            // formulaire
             <form
               onSubmit={handleCreate}
               className="space-y-4 rounded-xl bg-white p-6 shadow-sm"
@@ -296,7 +440,7 @@ export default function MonitoringPage() {
                 columns={columns}
                 data={metrics}
                 getRowKey={(metric) => metric.id}
-                emptyMessage="Aucune métrique disponible."
+                emptyMessage="Aucune métrique sur cette période."
               />
             )}
           </div>
