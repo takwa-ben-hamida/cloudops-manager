@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import DashboardLayout from '@/components/DashboardLayout';
 import CanManage from '@/components/CanManage';
@@ -468,7 +469,14 @@ export default function ServersPage() {
                 {visibleServers.map((server) => (
                   <tr key={server.id} className="border-b">
                     <td className="p-3">{server.id}</td>
-                    <td className="p-3 font-medium">{server.name}</td>
+                                        <td className="p-3 font-medium">
+                      <Link
+                        href={`/servers/${server.id}`}
+                        className="text-blue-600 hover:underline"
+                      >
+                        {server.name}
+                      </Link>
+                    </td>
                     <td className="p-3">
                       {server.provider} · {server.region}
                     </td>

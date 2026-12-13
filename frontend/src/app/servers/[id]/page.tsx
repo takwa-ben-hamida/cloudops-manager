@@ -4,6 +4,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import DashboardLayout from '@/components/DashboardLayout';
 import {
   api,
   getApplications,
@@ -20,7 +22,7 @@ type ServerWithProject = Server & {
   };
 };
 
-export default function ServerDetailsPage() {
+function ServerDetailsContent() {
   const params = useParams();
   const router = useRouter();
   const serverId = Number(params.id);
@@ -289,3 +291,15 @@ function InfoItem({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+// Page dans le layout commun (Sidebar + Topbar), réservée aux utilisateurs connectés
+export default function ServerDetailsPage() {
+  return (
+    <ProtectedRoute>
+      <DashboardLayout>
+        <ServerDetailsContent />
+      </DashboardLayout>
+    </ProtectedRoute>
+  );
+}
+
