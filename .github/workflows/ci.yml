@@ -100,8 +100,13 @@ jobs:
       - name: Installer les dépendances
         run: npm ci
 
+            # Génère les types de Next.js (LayoutProps, PageProps...) dans .next/
+      - name: Générer les types Next.js
+        run: npx next typegen
+
       - name: Vérifier la compilation TypeScript
         run: npx tsc --noEmit
+
 
       # Non bloquant pour l'instant : des erreurs de lint existent déjà
       # (à corriger en semaine 8, puis retirer continue-on-error)
