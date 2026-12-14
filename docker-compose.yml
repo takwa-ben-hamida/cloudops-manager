@@ -1,3 +1,9 @@
+# ============================================================
+# CloudOps Manager : lancer la base de données et le backend
+#   docker compose up --build
+# Les valeurs viennent du fichier .env (voir .env.example),
+# sinon les valeurs par défaut après ":-" sont utilisées.
+# ============================================================
 
 services:
   postgres:
@@ -6,15 +12,59 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_USER: cloudops
-      POSTGRES_PASSWORD: cloudops123
-      POSTGRES_DB: cloudops_db
+      POSTGRES_USER: ${POSTGRES_USER:-cloudops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cloudops123}
+      POSTGRES_DB: ${POSTGRES_DB:-cloudops_db}
 
     ports:
       - "5433:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+    # La base est "healthy" quand elle accepte les connexions
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cloudops} -d ${POSTGRES_DB:-cloudops_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    image: cloudops-backend
+    container_name: cloudops-backend
+    restart: unless-stopped
+
+    # Attendre que PostgreSQL soit prêt avant de démarrer
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      # "postgres" = nom du service ci-dessus (réseau interne Docker)
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cloudops}:${POSTGRES_PASSWORD:-cloudops123}@postgres:5432/${POSTGRES_DB:-cloudops_db}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-env-file}
+      PORT: 3001
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      # true = créer les comptes de démonstration au démarrage (seed)
+      SEED_ON_START: ${SEED_ON_START:-true}
+
+    # Migrations, puis seed (optionnel), puis lancement de l'API
+    command: >
+      sh -c "npx prisma migrate deploy --config prisma7.config.ts &&
+             if [ \"$$SEED_ON_START\" = \"true\" ]; then tsx prisma/seed.ts; fi &&
+             node dist/main"
+
+    ports:
+      - "3001:3001"
+
+    # L'API est "healthy" quand GET / répond
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 volumes:
   postgres_data:
