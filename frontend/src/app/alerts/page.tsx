@@ -773,6 +773,7 @@ export default function AlertsPage() {
                 <table className="w-full text-left">
                   <thead>
                     <tr className="border-b bg-gray-100 text-gray-800">
+                      <th className="p-3">ID</th>
                       <th className="p-3">Date</th>
                       <th className="p-3">Message</th>
                       <th className="p-3">Serveur</th>
@@ -787,19 +788,18 @@ export default function AlertsPage() {
                   <tbody>
                     {alerts.map((alert) => (
                       <tr key={alert.id} className="border-b">
+                        <td className="p-3 font-semibold text-gray-700">
+                          #{alert.id}
+                        </td>
+
                         <td className="p-3 text-sm">
-                          {new Date(alert.createdAt).toLocaleString(
-                            'fr-FR',
-                          )}
+                          {new Date(alert.createdAt).toLocaleString('fr-FR')}
                         </td>
 
-                        <td className="p-3">
-                          {alert.message}
-                        </td>
+                        <td className="p-3">{alert.message}</td>
 
                         <td className="p-3">
-                          {alert.server?.name ??
-                            `Serveur n° ${alert.serverId}`}
+                          {alert.server?.name ?? `Serveur n° ${alert.serverId}`}
                         </td>
 
                         <td className="p-3">
@@ -824,10 +824,7 @@ export default function AlertsPage() {
                               {alert.status === 'OPEN' && (
                                 <button
                                   onClick={() =>
-                                    changeAlertStatus(
-                                      alert,
-                                      'acknowledge',
-                                    )
+                                    changeAlertStatus(alert, 'acknowledge')
                                   }
                                   className="rounded bg-orange-500 px-3 py-1 text-white"
                                 >
@@ -838,10 +835,7 @@ export default function AlertsPage() {
                               {alert.status !== 'RESOLVED' && (
                                 <button
                                   onClick={() =>
-                                    changeAlertStatus(
-                                      alert,
-                                      'resolve',
-                                    )
+                                    changeAlertStatus(alert, 'resolve')
                                   }
                                   className="rounded bg-green-600 px-3 py-1 text-white"
                                 >

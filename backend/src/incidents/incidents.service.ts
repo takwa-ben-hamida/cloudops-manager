@@ -1,8 +1,12 @@
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateIncidentDto } from './dto/create-incident.dto/create-incident.dto';
-
+import { UpdateIncidentStatusDto } from './dto/update-incident-status.dto';
 @Injectable()
 export class IncidentsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -14,6 +18,45 @@ export class IncidentsService {
       },
       orderBy: {
         createdAt: 'desc',
+      },
+    });
+  }
+
+  async findOne(id: number) {
+    const incident = await this.prisma.incident.findUnique({
+      where: { id },
+      include: {
+        alert: true,
+      },
+    });
+
+    if (!incident) {
+      throw new NotFoundException('Incident introuvable');
+    }
+
+    return incident;
+  }
+
+  async updateStatus(id: number, dto: UpdateIncidentStatusDto) {
+    const incident = await this.findOne(id);
+
+    const allowedTransitions: Record<string, string[]> = {
+      OPEN: ['IN_PROGRESS'],
+      IN_PROGRESS: ['RESOLVED'],
+      RESOLVED: [],
+    };
+
+    if (!allowedTransitions[incident.status]?.includes(dto.status)) {
+      throw new ConflictException(
+        `Transition impossible : ${incident.status} vers ${dto.status}`,
+      );
+    }
+
+    return this.prisma.incident.update({
+      where: { id },
+      data: { status: dto.status },
+      include: {
+        alert: true,
       },
     });
   }

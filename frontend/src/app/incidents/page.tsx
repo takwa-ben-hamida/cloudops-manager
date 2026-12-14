@@ -14,6 +14,7 @@ import CanManage from '@/components/CanManage';
 import {
   getIncidents,
   createIncident,
+  updateIncidentStatus,
   type Incident,
 } from '@/lib/api';
 
@@ -21,11 +22,13 @@ export default function IncidentsPage() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
 
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('OPEN');
   const [alertId, setAlertId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
 
   const [error, setError] = useState('');
 
@@ -72,12 +75,52 @@ export default function IncidentsPage() {
       setError(
         err instanceof Error
           ? err.message
-          : 'Erreur lors de la création de l’incident',
+          : "Erreur lors de la création de l'incident",
       );
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const handleStatusChange = async (incident: Incident) => {
+    const nextStatus =
+      incident.status === 'OPEN'
+        ? 'IN_PROGRESS'
+        : incident.status === 'IN_PROGRESS'
+          ? 'RESOLVED'
+          : null;
+
+    if (!nextStatus) return;
+
+    try {
+      setUpdatingId(incident.id);
+      setError('');
+
+      const updatedIncident = await updateIncidentStatus(
+        incident.id,
+        nextStatus,
+      );
+
+      setIncidents((current) =>
+        current.map((item) =>
+          item.id === incident.id ? updatedIncident : item,
+        ),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Erreur lors de la modification du statut',
+      );
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const filteredIncidents = incidents.filter(
+    (incident) =>
+      statusFilter === 'ALL' || incident.status === statusFilter,
+  );
 
   const columns = [
     {
@@ -87,23 +130,48 @@ export default function IncidentsPage() {
     {
       header: 'Statut',
       render: (incident: Incident) => (
-        <span
-          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-            incident.status === 'RESOLVED'
-              ? 'bg-green-100 text-green-700'
-              : incident.status === 'IN_PROGRESS'
-                ? 'bg-blue-100 text-blue-700'
-                : 'bg-yellow-100 text-yellow-700'
-          }`}
-        >
-          {incident.status}
-        </span>
+        <div className="flex flex-col gap-2">
+          <span
+            className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
+              incident.status === 'RESOLVED'
+                ? 'bg-green-100 text-green-700'
+                : incident.status === 'IN_PROGRESS'
+                  ? 'bg-blue-100 text-blue-700'
+                  : 'bg-yellow-100 text-yellow-700'
+            }`}
+          >
+            {incident.status}
+          </span>
+
+          {incident.status !== 'RESOLVED' && (
+            <CanManage>
+              <Button
+                onClick={() => handleStatusChange(incident)}
+                disabled={updatingId === incident.id}
+              >
+                {updatingId === incident.id
+                  ? 'Modification...'
+                  : incident.status === 'OPEN'
+                    ? 'Commencer'
+                    : 'Résoudre'}
+              </Button>
+            </CanManage>
+          )}
+        </div>
       ),
     },
     {
       header: 'Alerte associée',
       render: (incident: Incident) =>
-        incident.alert?.message ?? (
+        incident.alert ? (
+          <a
+            href="/alerts"
+            className="font-medium text-blue-600 hover:underline"
+            title={incident.alert.message}
+          >
+            Voir alerte #{incident.alert.id}
+          </a>
+        ) : (
           <span className="text-gray-400">Aucune alerte</span>
         ),
     },
@@ -128,7 +196,7 @@ export default function IncidentsPage() {
               </p>
             </div>
 
-              <CanManage>
+            <CanManage>
               <Button onClick={() => setShowForm(!showForm)}>
                 {showForm ? 'Fermer' : '+ Ajouter un incident'}
               </Button>
@@ -219,18 +287,32 @@ export default function IncidentsPage() {
           )}
 
           <div className="rounded-xl bg-white p-6 shadow-sm">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <h2 className="text-lg font-semibold text-gray-900">
                 Liste des incidents
               </h2>
 
-              <Button
-                variant="secondary"
-                onClick={loadIncidents}
-                disabled={isLoading}
-              >
-                Actualiser
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  aria-label="Filtrer les incidents par statut"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-900"
+                >
+                  <option value="ALL">Tous les statuts</option>
+                  <option value="OPEN">Ouvert</option>
+                  <option value="IN_PROGRESS">En cours</option>
+                  <option value="RESOLVED">Résolu</option>
+                </select>
+
+                <Button
+                  variant="secondary"
+                  onClick={loadIncidents}
+                  disabled={isLoading}
+                >
+                  Actualiser
+                </Button>
+              </div>
             </div>
 
             {isLoading ? (
@@ -238,9 +320,9 @@ export default function IncidentsPage() {
             ) : (
               <Table
                 columns={columns}
-                data={incidents}
+                data={filteredIncidents}
                 getRowKey={(incident) => incident.id}
-                emptyMessage="Aucun incident disponible."
+                emptyMessage="Aucun incident pour ce filtre."
               />
             )}
           </div>

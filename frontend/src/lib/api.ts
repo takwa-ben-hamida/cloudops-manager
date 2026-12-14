@@ -364,6 +364,8 @@ export const getIncidents = () =>
 export const createIncident = (data: CreateIncidentData) =>
   api.post<Incident>('/incidents', data);
 
+export const updateIncidentStatus = (id: number, status: string) =>
+  api.patch<Incident>(`/incidents/${id}/status`, { status });
 
 // ---------- API Dashboard ----------
 
