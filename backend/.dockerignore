@@ -1,0 +1,26 @@
+# Dépendances et builds (réinstallés / recompilés dans l'image)
+node_modules
+dist
+*.tsbuildinfo
+
+# Secrets : jamais dans l'image
+.env
+.env.*
+!.env.example
+
+# Tests et fichiers inutiles en production
+test
+coverage
+*.log
+test-db.js
+
+# Git et outils de l'éditeur
+.git
+.gitignore
+.agents
+.claude
+.windsurf
+.vscode
+README.md
+Dockerfile
+.dockerignore
