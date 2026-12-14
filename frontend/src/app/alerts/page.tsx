@@ -395,6 +395,7 @@ export default function AlertsPage() {
               <table className="w-full overflow-hidden rounded-xl bg-white text-left shadow-sm">
                 <thead>
                   <tr className="border-b bg-gray-100 text-gray-800">
+                    <th className="p-3">ID</th>
                     <th className="p-3">Date</th>
                     <th className="p-3">Message</th>
                     <th className="p-3">Gravité</th>
@@ -407,10 +408,16 @@ export default function AlertsPage() {
                 <tbody>
                   {alerts.map((alert) => (
                     <tr key={alert.id} className="border-b">
+                      <td className="p-3 font-semibold text-gray-700">
+                        #{alert.id}
+                      </td>
+
                       <td className="p-3 text-sm">
                         {new Date(alert.createdAt).toLocaleString('fr-FR')}
                       </td>
+
                       <td className="p-3">{alert.message}</td>
+
                       <td className="p-3">
                         <span
                           className={`rounded-full px-3 py-1 text-sm font-semibold ${SEVERITY_STYLES[alert.severity]}`}
@@ -418,6 +425,7 @@ export default function AlertsPage() {
                           {alert.severity}
                         </span>
                       </td>
+
                       <td className="p-3">
                         <span
                           className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLES[alert.status]}`}
@@ -425,23 +433,21 @@ export default function AlertsPage() {
                           {alert.status}
                         </span>
                       </td>
+
                       <CanManage>
                         <td className="flex gap-2 p-3">
                           {alert.status === 'OPEN' && (
                             <button
-                              onClick={() =>
-                                changeAlertStatus(alert, 'acknowledge')
-                              }
+                              onClick={() => changeAlertStatus(alert, 'acknowledge')}
                               className="rounded bg-orange-500 px-3 py-1 text-white"
                             >
                               Prendre en charge
                             </button>
                           )}
+
                           {alert.status !== 'RESOLVED' && (
                             <button
-                              onClick={() =>
-                                changeAlertStatus(alert, 'resolve')
-                              }
+                              onClick={() => changeAlertStatus(alert, 'resolve')}
                               className="rounded bg-green-600 px-3 py-1 text-white"
                             >
                               Résoudre
