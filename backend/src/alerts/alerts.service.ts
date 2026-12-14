@@ -6,7 +6,12 @@ import {
 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAlertRuleDto } from './dto/create-alert-rule.dto';
-import { AlertStatus } from '../generated/prisma/enums';
+import {
+  AlertSeverity,
+  AlertStatus,
+} from '../generated/prisma/enums';
+
+import { UpdateAlertRuleDto } from './dto/update-alert-rule.dto';
 
 // Au-dessus de ce pourcentage, l'alerte est CRITICAL (sinon WARNING)
 const CRITICAL_LEVEL = 90;
@@ -59,15 +64,74 @@ export class AlertsService {
     });
   }
 
+  // Modifier une règle d'alerte
+async updateRule(id: number, dto: UpdateAlertRuleDto) {
+  const rule = await this.prisma.alertRule.findUnique({
+    where: { id },
+  });
+
+  if (!rule) {
+    throw new NotFoundException('Règle introuvable');
+  }
+
+  if (dto.serverId !== undefined) {
+    const server = await this.prisma.server.findUnique({
+      where: { id: dto.serverId },
+    });
+
+    if (!server) {
+      throw new NotFoundException('Serveur introuvable');
+    }
+  }
+
+  return this.prisma.alertRule.update({
+    where: { id },
+    data: dto,
+    include: { server: true },
+  });
+}
+
+// Supprimer une règle d'alerte
+async deleteRule(id: number) {
+  const rule = await this.prisma.alertRule.findUnique({
+    where: { id },
+  });
+
+  if (!rule) {
+    throw new NotFoundException('Règle introuvable');
+  }
+
+  const existingAlert = await this.prisma.alert.findFirst({
+    where: { ruleId: id },
+  });
+
+  if (existingAlert) {
+    throw new ConflictException(
+      'Impossible de supprimer une règle associée à des alertes',
+    );
+  }
+
+  return this.prisma.alertRule.delete({
+    where: { id },
+  });
+}
   // ---------- Alertes ----------
 
-  findAll(status?: AlertStatus) {
-    return this.prisma.alert.findMany({
-      where: status ? { status } : undefined,
-      include: { server: true, rule: true },
-      orderBy: { createdAt: 'desc' },
-    });
-  }
+  findAll(
+  status?: AlertStatus,
+  severity?: AlertSeverity,
+  serverId?: number,
+) {
+  return this.prisma.alert.findMany({
+    where: {
+      ...(status && { status }),
+      ...(severity && { severity }),
+      ...(serverId !== undefined && { serverId }),
+    },
+    include: { server: true, rule: true },
+    orderBy: { createdAt: 'desc' },
+  });
+}
 
   // OPEN -> ACKNOWLEDGED
   async acknowledge(id: number) {
