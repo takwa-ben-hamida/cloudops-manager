@@ -14,6 +14,7 @@ describe('AlertsService', () => {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
     },
     alert: {
       create: jest.fn(),
@@ -146,5 +147,84 @@ describe('AlertsService', () => {
     prismaMock.alert.findUnique.mockResolvedValue(null);
 
     await expect(service.resolve(42)).rejects.toThrow(NotFoundException);
+  });
+
+  // ---------- Modification des règles ----------
+
+  it('modifie une règle d’alerte', async () => {
+    prismaMock.alertRule.findUnique.mockResolvedValue({ id: 1 });
+    prismaMock.alertRule.update.mockResolvedValue({
+      id: 1,
+      name: 'CPU critique',
+      threshold: 90,
+    });
+
+    const result = await service.updateRule(1, {
+      name: 'CPU critique',
+      threshold: 90,
+    });
+
+    expect(result.name).toBe('CPU critique');
+    expect(prismaMock.alertRule.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { name: 'CPU critique', threshold: 90 },
+      include: { server: true },
+    });
+  });
+
+  it('renvoie 404 si la règle à modifier est introuvable', async () => {
+    prismaMock.alertRule.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.updateRule(99, { name: 'Nouvelle règle' }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  // ---------- Suppression des règles ----------
+
+  it('supprime une règle sans alerte associée', async () => {
+    prismaMock.alertRule.findUnique.mockResolvedValue({ id: 1 });
+    prismaMock.alert.findFirst.mockResolvedValue(null);
+    prismaMock.alertRule.delete.mockResolvedValue({ id: 1 });
+
+    const result = await service.deleteRule(1);
+
+    expect(result.id).toBe(1);
+    expect(prismaMock.alertRule.delete).toHaveBeenCalledWith({
+      where: { id: 1 },
+    });
+  });
+
+  it('refuse la suppression d’une règle associée à une alerte (409)', async () => {
+    prismaMock.alertRule.findUnique.mockResolvedValue({ id: 1 });
+    prismaMock.alert.findFirst.mockResolvedValue({ id: 5 });
+
+    await expect(service.deleteRule(1)).rejects.toThrow(ConflictException);
+
+    expect(prismaMock.alertRule.delete).not.toHaveBeenCalled();
+  });
+
+  it('renvoie 404 si la règle à supprimer est introuvable', async () => {
+    prismaMock.alertRule.findUnique.mockResolvedValue(null);
+
+    await expect(service.deleteRule(99)).rejects.toThrow(NotFoundException);
+  });
+
+  // ---------- Filtres des alertes ----------
+
+  it('filtre les alertes par statut, sévérité et serveur', async () => {
+    prismaMock.alert.findMany.mockResolvedValue([]);
+
+    await service.findAll('OPEN', 'CRITICAL', 1);
+
+    expect(prismaMock.alert.findMany).toHaveBeenCalledWith({
+      where: {
+        status: 'OPEN',
+        severity: 'CRITICAL',
+        serverId: 1,
+      },
+      include: { server: true, rule: true },
+      orderBy: { createdAt: 'desc' },
+    });
   });
 });

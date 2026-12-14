@@ -1,0 +1,143 @@
+# ============================================================
+# CI CloudOps Manager : lancée à chaque Pull Request vers main
+# et à chaque push sur main.
+#   1. backend  : compilation TypeScript, tests unitaires, tests e2e (PostgreSQL)
+#   2. frontend : compilation TypeScript, lint, tests, build Next.js
+#   3. docker   : construction des images Docker
+# ============================================================
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Si on pousse un nouveau commit, on annule l'ancienne exécution
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------
+  backend:
+    name: Backend (tsc + tests unitaires + e2e)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    # Base PostgreSQL pour les tests e2e
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cloudops
+          POSTGRES_PASSWORD: cloudops123
+          POSTGRES_DB: cloudops_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cloudops -d cloudops_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Utilisée par prisma generate (pas de connexion)
+      DATABASE_URL: postgresql://cloudops:cloudops123@localhost:5432/cloudops_db
+      # Base créée et migrée automatiquement par test/global-setup.ts
+      DATABASE_URL_TEST: postgresql://cloudops:cloudops123@localhost:5432/cloudops_test
+      JWT_SECRET: secret-ci
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Générer le client Prisma
+        run: npx prisma generate --config prisma7.config.ts
+
+      - name: Vérifier la compilation TypeScript
+        run: npx tsc --noEmit
+
+      - name: Tests unitaires
+        run: npm test
+
+      - name: Tests e2e
+        run: npm run test:e2e
+
+  # ---------------------------------------------------------
+  frontend:
+    name: Frontend (tsc + lint + tests + build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+            # Génère les types de Next.js (LayoutProps, PageProps...) dans .next/
+      - name: Générer les types Next.js
+        run: npx next typegen
+
+      - name: Vérifier la compilation TypeScript
+        run: npx tsc --noEmit
+
+
+      # Non bloquant pour l'instant : des erreurs de lint existent déjà
+      # (à corriger en semaine 8, puis retirer continue-on-error)
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
+
+      # Lancé seulement si un script "test" existe dans package.json
+      - name: Tests
+        run: npm test --if-present
+
+      - name: Build Next.js
+        run: npm run build
+
+  # ---------------------------------------------------------
+  docker:
+    name: Construction des images Docker
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Construire l'image backend
+        run: docker build -t cloudops-backend ./backend
+
+      - name: Construire l'image frontend (si le Dockerfile existe)
+        run: |
+          if [ -f frontend/Dockerfile ]; then
+            docker build -t cloudops-frontend ./frontend
+          else
+            echo "Pas encore de frontend/Dockerfile : étape ignorée"
+          fi

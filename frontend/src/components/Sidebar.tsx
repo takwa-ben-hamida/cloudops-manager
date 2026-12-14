@@ -23,8 +23,7 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="flex min-h-screen w-64 flex-col bg-slate-950 px-5 py-7 text-white">
-      <div className="mb-10">
+  <aside className="fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-col overflow-y-auto bg-slate-950 px-5 py-7 text-white">      <div className="mb-10">
         <h1 className="text-2xl font-bold tracking-wide">
           CloudOps
         </h1>
