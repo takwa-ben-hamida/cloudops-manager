@@ -23,3 +23,6 @@
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+!.env.prod.example
+!**/.env.prod.example
